@@ -1,0 +1,68 @@
+openapi: 3.1.0
+info:
+  title: Indo Thai Position Service
+  version: 1.0.0
+  description: Strict, idempotent in-memory position processing API.
+servers:
+  - url: http://localhost:4001
+paths:
+  /events:
+    post:
+      summary: Process one validated order event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderEvent"
+      responses:
+        "201": { description: New event accepted }
+        "200": { description: Valid duplicate ignored }
+        "400": { description: Validation rejected }
+        "413": { description: JSON body exceeds 32kb }
+  /position:
+    get:
+      summary: Return a snapshot of every symbol position
+      responses:
+        "200":
+          description: Symbol-to-position map
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: { type: integer }
+  /health:
+    get:
+      summary: Check Position Service readiness
+      responses:
+        "200": { description: Service is ready }
+  /stats:
+    get:
+      summary: Return processing, idempotency, and recent-event observability
+      responses:
+        "200": { description: Current observability snapshot }
+  /events/stream:
+    get:
+      summary: Subscribe to order-event and processing SSE messages
+      responses:
+        "200":
+          description: text/event-stream connection
+          content:
+            text/event-stream: {}
+  /processing:
+    post:
+      summary: Receive optional producer lifecycle telemetry
+      responses:
+        "202": { description: Telemetry accepted }
+        "400": { description: Telemetry rejected }
+components:
+  schemas:
+    OrderEvent:
+      type: object
+      additionalProperties: false
+      required: [event_id, symbol, transaction_type, quantity]
+      properties:
+        event_id: { type: string, minLength: 1, example: evt-0001 }
+        symbol: { type: string, minLength: 1, example: RELIANCE }
+        transaction_type: { type: string, enum: [BUY, SELL] }
+        quantity: { type: integer, minimum: 1, example: 90 }
