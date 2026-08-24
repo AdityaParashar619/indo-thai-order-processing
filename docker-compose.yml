@@ -1,0 +1,36 @@
+services:
+  position-service:
+    build:
+      context: .
+      dockerfile: apps/position-service/Dockerfile
+    environment:
+      NODE_ENV: production
+      POSITION_SERVICE_PORT: 4001
+    ports:
+      - "4001:4001"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4001/health"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+  order-service:
+    build:
+      context: .
+      dockerfile: apps/order-service/Dockerfile
+    environment:
+      NODE_ENV: production
+      POSITION_SERVICE_URL: http://position-service:4001
+      INPUT_FILE_PATH: data/order_updates.csv
+      MAX_EVENTS_PER_SECOND: 50
+    depends_on:
+      position-service:
+        condition: service_healthy
+  dashboard:
+    build:
+      context: .
+      dockerfile: apps/dashboard/Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      position-service:
+        condition: service_healthy
