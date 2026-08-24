@@ -1,0 +1,6 @@
+@import "tailwindcss";
+:root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; color-scheme: dark; font-synthesis: none; }
+body { margin: 0; min-width: 320px; background: #070b12; }
+button, input { font: inherit; }
+@keyframes pulse-ring { 0%,100% { opacity:.45 } 50% { opacity:1 } }
+.live-dot { animation: pulse-ring 2s ease-in-out infinite; }

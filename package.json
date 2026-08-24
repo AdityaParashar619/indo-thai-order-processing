@@ -1,12 +1,21 @@
 {
   "name": "indo-thai-order-processing",
   "version": "1.0.0",
-  "main": "index.js",
+  "private": true,
+  "workspaces": ["apps/*"],
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "concurrently --names position,order,dashboard --prefix-colors cyan,magenta,green \"npm run start:position\" \"npm run start:order\" \"npm run start:dashboard\"",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "start:position": "npm run start --workspace position-service",
+    "start:order": "npm run start --workspace order-service",
+    "start:dashboard": "npm run dev --workspace dashboard"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": ""
+  "description": "",
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
 }

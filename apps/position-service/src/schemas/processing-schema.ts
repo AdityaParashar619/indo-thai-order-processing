@@ -1,0 +1,2 @@
+import { z } from "zod";
+export const processingSchema = z.object({ state: z.enum(["idle", "running", "completed", "failed"]), totalRows: z.number().int().nonnegative(), expectedRows: z.number().int().positive().nullable(), accepted: z.number().int().nonnegative(), rejected: z.number().int().nonnegative(), delivered: z.number().int().nonnegative(), duplicates: z.number().int().nonnegative(), permanentlyFailed: z.number().int().nonnegative(), elapsedMs: z.number().int().nonnegative(), updatedAt: z.string().datetime() }).strict();

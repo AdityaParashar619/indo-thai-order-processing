@@ -1,0 +1,5 @@
+event_id,symbol,transaction_type,quantity
+evt-1,RELIANCE,BUY,100
+evt-2,TCS,HOLD,20
+evt-3,INFY,SELL,50abc
+evt-4,TCS,SELL,30
