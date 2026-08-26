@@ -35,7 +35,17 @@ paths:
     get:
       summary: Check Position Service readiness
       responses:
-        "200": { description: Service is ready }
+        "200":
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, uptime_seconds]
+                properties:
+                  status: { type: string, const: ok }
+                  service: { type: string, const: position-service }
+                  uptime_seconds: { type: integer, minimum: 0 }
   /stats:
     get:
       summary: Return processing, idempotency, and recent-event observability

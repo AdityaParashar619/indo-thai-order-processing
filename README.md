@@ -12,7 +12,7 @@ Two independently runnable TypeScript services stream order updates and maintain
 - In-memory positions and first-valid-event-wins idempotency.
 - Negative and zero positions, with zero-position symbols retained.
 - Structured Pino logs, processing summaries, health/stats endpoints, graceful shutdown, and bounded retries.
-- 63 automated tests, including a 1,000-row end-to-end HTTP test.
+- Comprehensive unit, integration, concurrency, dataset-integrity, and end-to-end coverage.
 
 ## Architecture
 
@@ -39,7 +39,7 @@ The first **valid** event for an `event_id` wins. Validation occurs before the I
 
 `fs.createReadStream` is piped through `csv-parse`, and each record is validated and delivered before the next is handled. Runtime is O(n); position/idempotency operations are average O(1). State is O(s + e), where s is symbols and e is accepted unique IDs. CSV buffering does not grow with the entire file, but total memory is not constant because the idempotency set grows.
 
-The default limiter spaces sends by `1000 / MAX_EVENTS_PER_SECOND` milliseconds. Tests inject a no-wait limiter to avoid flaky or slow integration tests. Delivery retries network errors and 5xx responses with bounded exponential backoff; permanent 4xx responses are not retried. This is at-least-once-like transport behavior, not distributed exactly-once delivery. A response can be lost after processing, but a retry is safe because the receiver ignores the event ID.
+The default limiter spaces sends by `1000 / MAX_EVENTS_PER_SECOND` milliseconds. Tests inject a no-wait limiter to avoid flaky or slow integration tests. Delivery retries network errors, `429`, and `5xx` responses with bounded exponential backoff; `Retry-After` is honored for `429` when valid. Permanent client errors such as `400` and `422` are not retried. This is at-least-once-like transport behavior, not distributed exactly-once delivery. A response can be lost after processing, but a retry is safe because the receiver ignores the event ID.
 
 ## Project Structure
 
@@ -57,7 +57,7 @@ data/
 Prerequisites: Node.js 22+ and npm 10+.
 
 ```bash
-npm install
+npm ci
 npm run build
 npm test
 ```
@@ -72,6 +72,7 @@ Copy `.env.example` values into local service-level `.env` files if defaults nee
 | `MAX_EVENTS_PER_SECOND` | `50` | Producer send ceiling |
 | `DELIVERY_MAX_RETRIES` | `3` | Retries after initial attempt |
 | `DELIVERY_RETRY_DELAY_MS` | `100` | Initial exponential backoff |
+| `EXPECTED_TOTAL_ROWS` | unset | Optional UI progress denominator; does not affect streaming |
 
 ## Running Locally
 
@@ -80,6 +81,8 @@ Start both services from one terminal:
 ```bash
 npm run dev
 ```
+
+This starts Position Service and the dashboard immediately, waits for `GET /health`, and only then starts the one-shot Order Service. At the default 50 events/second, the supplied 1,000-row dataset normally takes about 20 seconds.
 
 Open `http://localhost:5173` for the dashboard. The API remains available at `http://localhost:4001/position`.
 
@@ -120,7 +123,7 @@ curl http://localhost:4001/position
 {"RELIANCE":100,"TCS":-50,"INFY":0}
 ```
 
-`GET /health` returns readiness, `GET /stats` returns the observability snapshot, and `GET /events/stream` provides live SSE updates. `POST /processing` accepts optional producer progress telemetry and is not required for core position processing.
+`GET /health` returns readiness, service identity, and uptime. `GET /stats` returns the observability snapshot, and `GET /events/stream` provides live SSE updates. `POST /processing` accepts optional producer progress telemetry and is not required for core position processing.
 
 ## Docker
 
@@ -142,6 +145,8 @@ The suite covers position calculation, independent symbols, negative/zero positi
 
 Independent streaming inspection confirmed 1,000 rows, 1,000 unique event IDs, 500 BUY, 500 SELL, and 20 symbols. The end-to-end test expects:
 
+Original CSV SHA-256: `75dd23097ab22f79c08ea24cac9c934d5685b1d755e143e8390ac0f91c140f35`.
+
 ```json
 {
   "RELIANCE": 4500, "TCS": -3750, "HDFCBANK": 3000,
@@ -153,6 +158,64 @@ Independent streaming inspection confirmed 1,000 rows, 1,000 unique event IDs, 5
   "ASIANPAINT": -250
 }
 ```
+
+## Quick Demo
+
+```bash
+npm ci
+npm run build
+npm test
+npm run dev
+```
+
+- Dashboard: `http://localhost:5173`
+- Position API: `http://localhost:4001/position`
+- Health API: `http://localhost:4001/health`
+
+The Order Service exits successfully after the CSV is processed. Position Service and the dashboard remain running until the terminal is stopped.
+
+## Assessment Requirement Traceability
+
+| Requirement | Implementation | Verification |
+|---|---|---|
+| CSV streamed incrementally | `apps/order-service/src/processor.ts` | `apps/order-service/tests/processor.test.ts` |
+| At most 50 events/sec | `apps/order-service/src/rate-limiter.ts` | `apps/order-service/tests/rate-limiter.test.ts` |
+| BUY and SELL positions | `apps/position-service/src/services/position-engine.ts` | `apps/position-service/tests/position-engine.test.ts` |
+| Negative and zero positions | Position engine `Map` mutation | `position-engine.test.ts` |
+| First valid event wins | Validation before processed-ID `Set` insertion | `apps/position-service/tests/app.test.ts` |
+| Invalid rows do not stop processing | Per-row validation and continue | `apps/order-service/tests/processor.test.ts` |
+| `GET /position` snapshot | `apps/position-service/src/app.ts` | `apps/position-service/tests/app.test.ts` |
+| Concurrent correctness | Synchronous receiver critical section | Concurrent HTTP tests in `app.test.ts` |
+| Two independent processes | Separate workspace entry points | `apps/order-service/tests/supplied-dataset.e2e.test.ts` |
+| Configurable ports and paths | Zod startup configuration | `apps/order-service/tests/config.test.ts` |
+| Original input integrity | Streaming statistics and SHA-256 | `supplied-dataset-integrity.test.ts` |
+
+## Design Decisions
+
+### HTTP instead of a message broker
+
+HTTP keeps the two processes independent, exposes explicit delivery outcomes, and is directly permitted by the assessment. Bounded retries plus receiver idempotency make ambiguous duplicate delivery safe without adding durable infrastructure that is out of scope.
+
+### Map and Set instead of a database
+
+Persistence is explicitly out of scope. `Map` provides average O(1) position updates and `Set` provides average O(1) duplicate checks. The Set intentionally grows with accepted unique event IDs.
+
+### SSE instead of Socket.io
+
+Dashboard traffic is one-way server-to-browser observability. SSE provides reconnection and named events using the browser platform without a bidirectional socket dependency.
+
+### Sequential producer processing
+
+Awaiting each valid event preserves CSV order, makes the 50 events/second limit deterministic, and keeps delivery semantics easy to reason about.
+
+### Receiver idempotency
+
+A receiver may commit an event while its response is lost. Retrying can therefore redeliver; the processed-ID Set prevents a second position mutation within the process lifetime.
+
+## Dashboard Preview
+
+Run `npm run dev` and open `http://localhost:5173` to view real processing and completed states. No fabricated or repository-missing screenshots are referenced.
+
 
 ## Trade-offs and Known Limitations
 
