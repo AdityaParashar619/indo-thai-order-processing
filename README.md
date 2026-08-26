@@ -223,9 +223,3 @@ Run `npm run dev` and open `http://localhost:5173` to view real processing and c
 - Ordered, one-at-a-time HTTP delivery favors determinism over maximum throughput.
 - Retry exhaustion is logged and counted; there is no durable dead-letter queue.
 - The dashboard receives live SSE updates and periodically reconciles against the snapshot API; it is optional and can be removed without affecting either service.
-
-Out-of-scope production extensions could include a durable idempotency store, message broker and dead-letter handling, metrics/tracing, horizontal coordination, and authentication if product requirements later demand them.
-
-## AI Assistance
-
-See [AI_USAGE.md](AI_USAGE.md) for the required disclosure.
