@@ -4,11 +4,12 @@
   "private": true,
   "workspaces": ["apps/*"],
   "scripts": {
-    "dev": "concurrently --names position,order,dashboard --prefix-colors cyan,magenta,green \"npm run start:position\" \"npm run start:order\" \"npm run start:dashboard\"",
+    "dev": "concurrently --names position,dashboard,order --prefix-colors cyan,green,magenta \"npm run start:position\" \"npm run start:dashboard\" \"npm run start:order:when-ready\"",
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "start:position": "npm run start --workspace position-service",
     "start:order": "npm run start --workspace order-service",
+    "start:order:when-ready": "wait-on http-get://127.0.0.1:4001/health && npm run start:order",
     "start:dashboard": "npm run dev --workspace dashboard"
   },
   "keywords": [],
@@ -16,6 +17,7 @@
   "license": "ISC",
   "description": "",
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "concurrently": "^9.2.1",
+    "wait-on": "^8.0.4"
   }
 }

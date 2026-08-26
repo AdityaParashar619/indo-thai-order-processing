@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { OrderEvent } from "./types.js";
 const rawSchema = z.object({
-  event_id: z.string().trim().min(1, "must not be blank"),
-  symbol: z.string().trim().min(1, "must not be blank"),
+  event_id: z.string().refine((value) => value.trim().length > 0, "must not be blank"),
+  symbol: z.string().refine((value) => value.trim().length > 0, "must not be blank"),
   transaction_type: z.enum(["BUY", "SELL"]),
   quantity: z.string().regex(/^[1-9]\d*$/, "must be a positive integer"),
 }).strict();

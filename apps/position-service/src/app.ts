@@ -10,15 +10,15 @@ export function createApp(engine = new PositionEngine(), observability = new Obs
   app.use(express.json({ limit: "32kb" }));
   app.post("/events", ((request, response) => {
     const parsed = orderEventSchema.safeParse(request.body);
-    if (!parsed.success) { const errors = formatValidationErrors(parsed.error); logger.warn({ errors, eventId: request.body?.event_id }, "event rejected"); observability.addEvent({ timestamp: new Date().toISOString(), event_id: request.body?.event_id, symbol: request.body?.symbol, transaction_type: request.body?.transaction_type, quantity: request.body?.quantity, outcome: "rejected", reason: errors.map((item) => item.field + ": " + item.message).join("; ") }); response.status(400).json({ status: "rejected", errors }); return; }
+    if (!parsed.success) { const errors = formatValidationErrors(parsed.error); logger.warn({ errors, eventId: request.body?.event_id, outcome: "rejected" }, "event rejected"); observability.addEvent({ timestamp: new Date().toISOString(), event_id: request.body?.event_id, symbol: request.body?.symbol, transaction_type: request.body?.transaction_type, quantity: request.body?.quantity, outcome: "rejected", reason: errors.map((item) => item.field + ": " + item.message).join("; ") }); response.status(400).json({ status: "rejected", errors }); return; }
     const result = engine.process(parsed.data);
-    if (result.status === "duplicate") { logger.debug({ eventId: result.event_id }, "duplicate event ignored"); observability.addEvent({ timestamp: new Date().toISOString(), ...parsed.data, outcome: "duplicate" }); response.status(200).json(result); return; }
-    logger.debug({ eventId: parsed.data.event_id, symbol: parsed.data.symbol, transactionType: parsed.data.transaction_type, quantity: parsed.data.quantity, position: result.position }, "event accepted");
+    if (result.status === "duplicate") { logger.debug({ eventId: result.event_id, outcome: "duplicate" }, "duplicate event ignored"); observability.addEvent({ timestamp: new Date().toISOString(), ...parsed.data, outcome: "duplicate" }); response.status(200).json(result); return; }
+    logger.debug({ eventId: parsed.data.event_id, outcome: "accepted", symbol: parsed.data.symbol, transactionType: parsed.data.transaction_type, quantity: parsed.data.quantity, position: result.position }, "event accepted");
     observability.addEvent({ timestamp: new Date().toISOString(), ...parsed.data, outcome: "accepted", position: result.position });
     response.status(201).json(result);
   }) satisfies RequestHandler);
   app.get("/position", (_request, response) => response.json(engine.snapshot()));
-  app.get("/health", (_request, response) => response.json({ status: "ok" }));
+  app.get("/health", (_request, response) => response.json({ status: "ok", service: "position-service", uptime_seconds: Math.floor(process.uptime()) }));
   app.get("/stats", (_request, response) => { const stats = engine.stats(); response.json(observability.snapshot(stats.accepted, stats.symbols)); });
   app.get("/events/stream", (_request, response) => observability.connect(response));
   app.post("/processing", ((request, response) => {

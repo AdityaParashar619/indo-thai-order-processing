@@ -9,4 +9,7 @@ describe("parseCsvEvent", () => {
   it.each(["", "   "])("rejects blank symbol %j", (symbol) => expect(parseCsvEvent({ ...row, symbol }).success).toBe(false));
   it("rejects integers beyond JavaScript safe range", () => expect(parseCsvEvent({ ...row, quantity: "9007199254740992" }).success).toBe(false));
   it("rejects unexpected CSV columns", () => expect(parseCsvEvent({ ...row, unexpected: "value" }).success).toBe(false));
+  it("preserves valid symbol and event ID whitespace", () => {
+    expect(parseCsvEvent({ ...row, event_id: " evt-1 ", symbol: " Reliance " })).toEqual({ success: true, event: { ...row, event_id: " evt-1 ", symbol: " Reliance ", quantity: 100 } });
+  });
 });
